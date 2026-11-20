@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady Ground – Daily Devotional Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eff3;--panel:#dbe5ec;--ink:#16263a;--soft:#4b5d70;--line:#b7c6d3;--amber:#b36a00;--verse:#fff;--btn:#16263a;--btnink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a28;--panel:#172538;--ink:#e6edf3;--soft:#9fb1c3;--line:#2b3f57;--amber:#f0b04a;--verse:#1b2c42;--btn:#f0b04a;--btnink:#0f1a28;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a28;--panel:#172538;--ink:#e6edf3;--soft:#9fb1c3;--line:#2b3f57;--amber:#f0b04a;--verse:#1b2c42;--btn:#f0b04a;--btnink:#0f1a28;color-scheme:dark}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Instrument Sans",system-ui,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{min-height:100vh;max-width:1000px;margin:0 auto}
+aside{background:var(--panel);padding:28px 22px;border-right:1px solid var(--line)}
+aside h1{font:600 1.35rem/1.2 Literata,Georgia,serif;margin:0 0 4px}
+aside p.sub{margin:0 0 20px;color:var(--soft);font-size:.9rem}
+label{display:block;font-size:.82rem;font-weight:600;margin:14px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{min-height:64px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:.9rem}
+button{font:600 .95rem "Instrument Sans",sans-serif;border:0;border-radius:6px;padding:10px 14px;cursor:pointer;background:var(--btn);color:var(--btnink)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.actions .go{flex:1}
+main{padding:56px clamp(18px,5vw,64px) 80px;min-width:0}
+.series{max-width:62ch;margin-bottom:36px}
+.series h2{font:600 clamp(1.8rem,4vw,2.6rem)/1.15 Literata,Georgia,serif;margin:0 0 10px}
+.series p{margin:0;color:var(--soft);font-family:Literata,Georgia,serif}
+#status{max-width:62ch;margin:0 0 20px;padding:12px 14px;border-left:3px solid var(--amber);background:var(--panel);display:none;border-radius:0 6px 6px 0}
+#status.err{border-color:#c0392b}
+article.day{display:grid;grid-template-columns:84px minmax(0,62ch);gap:0 24px;margin-bottom:56px;padding-top:28px;border-top:1px solid var(--line)}
+.num{font:600 4.5rem/0.9 Literata,Georgia,serif;color:var(--amber);text-align:right}
+.numlab{display:block;font:400 .78rem "Instrument Sans";color:var(--soft);text-align:right;margin-top:6px}
+.body h3{font:600 1.7rem/1.2 Literata,Georgia,serif;margin:0 0 10px}
+.hook{font:italic 400 1.05rem/1.6 Literata,Georgia,serif;color:var(--soft);margin:0 0 20px}
+.verse{background:var(--verse);border-left:3px solid var(--amber);padding:14px 18px;margin:0 0 20px;border-radius:0 6px 6px 0}
+.verse b{display:block;font-size:.95rem;margin-bottom:4px}
+.verse span{font:400 1rem/1.7 Literata,Georgia,serif}
+.verse small{display:block;color:var(--soft);margin-top:6px}
+.reflect{font:400 1.05rem/1.75 Literata,Georgia,serif;margin:0 0 20px}
+.prayer{font:italic 400 1.02rem/1.7 Literata,Georgia,serif;padding:14px 18px;border:1px solid var(--line);border-radius:6px;margin:0}
+.more{max-width:62ch;color:var(--soft)}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}article.day{grid-template-columns:1fr}.num{text-align:left;font-size:3rem}.numlab{display:inline;margin-left:8px;text-align:left}}
+@media (prefers-reduced-motion:no-preference){.fresh{animation:rise .6s ease-out}@keyframes rise{from{opacity:0}to{opacity:1}}}
+.foot{padding:0 clamp(18px,5vw,64px) 60px;max-width:420px}.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.foot summary{color:var(--soft);font-weight:400}.retry{margin-top:10px;display:block}
+.main-actions{max-width:62ch}
+.busy{display:none;max-width:62ch;align-items:center;gap:12px;margin:0 0 26px;padding:14px 16px;background:var(--panel);border-left:3px solid var(--amber);border-radius:0 6px 6px 0;color:var(--soft);font-size:.95rem}
+.busy.on{display:flex}
+.spin{width:20px;height:20px;flex:0 0 auto;border:3px solid var(--line);border-top-color:var(--amber);border-radius:50%}
+@media (prefers-reduced-motion:no-preference){.spin{animation:spin .9s linear infinite}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media print{
+  .foot,#status,#busy,.actions{display:none!important}
+  body{background:#fff;color:#16263a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wrap{max-width:none}
+  main{padding:0}
+  .series h2{font-size:26pt}
+  .series p,.hook,.numlab,.verse small{color:#4b5d70!important}
+  article.day{break-inside:avoid;page-break-inside:avoid;grid-template-columns:70px minmax(0,1fr);border-top:1px solid #999}
+  .num{color:#b36a00}
+  .verse{background:#f3f6f9;border-left-color:#b36a00}
+  .prayer{border-color:#999}
+  .fresh{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+
+<main>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="busy" class="busy" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span><span id="busymsg"></span></div>
+  <div class="series" id="series"></div>
+  <div id="days"></div>
+  <div class="actions main-actions"><button class="go" id="regen">Regenerate</button><button class="ghost" id="save">Save as PDF</button></div>
+  </main>
+<footer class="foot">
+  <div hidden>
+    <input id="topic"><input id="date"><input id="target" value="1"><input id="start" type="number" value="1"><textarea id="prev"></textarea>
+  </div>
+  <details>
+    <summary>Settings</summary>
+    <label for="provider">AI provider</label>
+    <select id="provider"><option value="ollama">Local Ollama (Gemma)</option><option value="gemini">Google Gemini</option></select>
+    <div id="gem">
+      <label for="key">Gemini API key</label><input id="key" type="password" autocomplete="off">
+      <label for="gmodel">Model</label><input id="gmodel" value="gemini-3.8-flash">
+    </div>
+    <div id="oll" hidden>
+      <label for="ourl">Ollama URL</label><input id="ourl" value="http://localhost:11434">
+      <label for="omodel">Model</label><input id="omodel" value="gemma3:1b">
+    </div>
+    <div class="actions"><button class="ghost" id="copy">Copy JSON</button><button class="ghost" id="clear">Start over</button></div>
+  </details>
+</footer>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+let history = store.get('sg_history2', []);   // [{day_number, day_title, scripture_reference}]
+let lastData = null;
+
+const PROMPT = `You are a compassionate, grounded Christian devotional writer generating an UNLIMITED-LENGTH, daily-refreshing Bible devotional series for a web application. There is NO minimum or maximum day limit—the series can continue indefinitely (Day 1, Day 2, ..., Day N, or any specific requested day/batch).
+
+### DYNAMIC DAILY CONTEXT
+- Current Date: {{CURRENT_DATE}}
+- Life Event / News / Relatable Theme: {{USER_TOPIC}}
+- Target Day(s) to Generate: {{TARGET_DAYS}} (e.g., "1" for a single day, "1-5" for an initial batch, or "14" for a specific continuation day—never cap at 7)
+- Starting Day Number: {{START_DAY_NUMBER}} (Any positive integer >= 1)
+- Avoid Repeating Recent Themes/Verses: {{PREVIOUS_ENTRIES_SUMMARY}}
+
+### STRICT GENERATION RULES
+1. UNLIMITED CONTINUITY: Never restrict or suggest a 3-to-7-day limit. Treat every day from Day 1 onward as part of an ongoing, open-ended journey tied to "{{USER_TOPIC}}" and {{CURRENT_DATE}}.
+2. SCRIPTURE REFERENCE ONLY (NO VERSE TEXT): Do NOT write out the full text of any Bible verse. Provide ONLY the exact Scripture reference — a passage of 5 to 7 consecutive verses (e.g., "Psalm 34:1-7" or "Philippians 4:6-12") — in "scripture_reference" so the app can fetch the verified World English Bible (WEB) text from bible-api.com. Never give a single verse.
+3. STRUCTURE FOR EACH DAY:
+   - "day_number": Sequential integer starting from {{START_DAY_NUMBER}} with no ceiling.
+   - "day_title": Clear theme for that specific day.
+   - "relatable_hook": 1–2 sentences capturing a relatable life event, news angle, or everyday tension.
+   - "scripture_reference": Exact Book Chapter:Start-End format spanning 5-7 consecutive verses for WEB lookup (e.g., "Psalm 34:1-7").
+   - "devotional_reflection": 120–180 words connecting the hook to the Scripture in warm, practical, non-cliché language.
+   - "short_prayer": 2–3 sentences written in the first person ("Lord...", "God...").
+4. STRICT JSON OUTPUT: Output ONLY raw, valid JSON. Do NOT wrap in markdown fences or include commentary outside the JSON object.
+5. NO REPEATED PASSAGES: "scripture_reference" must NOT be any already-used passage — always choose a completely different book/chapter: {{USED_REFS}}
+
+### REQUIRED JSON SCHEMA
+{
+  "generated_for_date": "{{CURRENT_DATE}}",
+  "refresh_interval": "daily",
+  "series_mode": "unlimited",
+  "series_title": "String: Ongoing series title",
+  "series_intro": "String: 2-sentence introduction to the ongoing series",
+  "has_more_available": true,
+  "days": [
+    {
+      "day_number": 1,
+      "day_title": "String: Theme for this day",
+      "relatable_hook": "String: 1-2 sentences on a relatable life moment or news angle",
+      "scripture_reference": "String: Book Chapter:Start-End passage spanning 5-7 consecutive verses",
+      "devotional_reflection": "String: 120-180 word reflection",
+      "short_prayer": "String: 2-3 sentence prayer"
+    }
+  ]
+}`;
+
+function usedRefs(){ return store.get('sg_used2', []); }   // every passage ever generated — regenerating must pick a fresh one
+
+const FALLBACK_PASSAGES = ['Psalm 46:1-7','Isaiah 40:27-31','James 1:2-8','Philippians 4:6-12','Matthew 6:25-31','1 Peter 5:6-11','Lamentations 3:22-27','Galatians 5:22-26','Ephesians 6:10-15','Psalm 121:1-7','Romans 8:18-24','Proverbs 3:5-10'];   // each verified to render on bible-api.com
+function pickUnusedPassage(){
+  const free = FALLBACK_PASSAGES.filter(p => !usedRefs().includes(p));
+  return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+}
+
+function buildPrompt(){
+  const map = {
+    '{{CURRENT_DATE}}': $('date').value,
+    '{{USER_TOPIC}}': $('topic').value.trim() || 'Everyday faith and ordinary life',
+    '{{TARGET_DAYS}}': $('target').value.trim() || '1',
+    '{{START_DAY_NUMBER}}': String(Math.max(1, parseInt($('start').value, 10) || 1)),
+    '{{PREVIOUS_ENTRIES_SUMMARY}}': $('prev').value.trim() || 'None yet',
+    '{{USED_REFS}}': usedRefs().join(', ') || 'None yet'
+  };
+  let p = PROMPT;
+  for (const k in map) p = p.split(k).join(map[k]);
+  const count = wantCount();
+  const banned = usedRefs().join(', ');
+  let tail = banned ? ' The scripture_reference MUST NOT be one of these already-used passages: ' + banned + '.' : '';
+  if (correction) tail += ' ' + correction;
+  if (forcePassage) tail += ' Use EXACTLY this scripture_reference, copied verbatim: "' + forcePassage + '".';
+  return p + `\n\nGenerate exactly ${count} day(s) in the "days" array, starting at day_number ${map['{{START_DAY_NUMBER}}']}. Fill every field. Output only the JSON object.` + tail;
+}
+function wantCount(){
+  const m = $('target').value.match(/(\d+)\s*-\s*(\d+)/);
+  return m ? Math.max(1, +m[2] - +m[1] + 1) : 1;
+}
+
+function setStatus(msg, isErr){
+  const s = $('status');
+  s.style.display = msg ? 'block' : 'none';
+  s.className = isErr ? 'err' : '';
+  s.textContent = msg || '';
+  if (isErr){ const b = el('button', 'retry', 'Try again'); b.addEventListener('click', generate); s.append(b); }
+}
+
+function setBusy(msg){
+  const b = $('busy');
+  if (msg){ $('busymsg').textContent = msg; b.classList.add('on'); }
+  else { b.classList.remove('on'); $('busymsg').textContent = ''; }
+}
+
+// Discard the devotional currently on screen (today's Day 1 etc.):
+// remove it from the page, from history and from the daily cache, and
+// rewind the day counter so the next generation replaces it in place.
+function resetToday(){
+  const today = $('date').value;
+  const daily = store.get('sg_daily2', {});
+  const cur = lastData || daily[today] || null;
+  let removed = [];
+  if (cur && Array.isArray(cur.days) && cur.days.length){
+    const nums = cur.days.map(d => d.day_number).filter(n => Number.isInteger(n));
+    if (nums.length){
+      removed = cur.days.filter(d => nums.includes(d.day_number));   // keep the old content out of the next take
+      history = history.filter(h => !nums.includes(h.day_number));
+      store.set('sg_history2', history);
+      $('start').value = String(Math.min(...nums));
+      $('target').value = String(Math.min(...nums));
+    }
+  }
+  delete daily[today];
+  store.set('sg_daily2', daily);
+  lastData = null;
+  $('prev').value = history.slice(-20).concat(removed).map(h => `Day ${h.day_number}: ${h.day_title} (${h.scripture_reference})`).join('; ');
+  $('series').replaceChildren();
+  $('days').replaceChildren();
+}
+
+function parseJson(text){
+  let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a === -1 || b === -1) throw new Error('The model did not return JSON.');
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+const THEMES = ['Starting something new and feeling unprepared','A long wait that has no end date','Comparing yourself to everyone online','Money stress at the end of the month','A friendship that has grown distant','Too much bad news in the headlines','Feeling behind in life','A hard conversation you keep avoiding','Burnout and a calendar with no margin','Loneliness in a crowded place','Forgiving someone who never apologized','Anxiety about what tomorrow holds','A small win nobody noticed','Caring for a tired parent or a sick relative','Exams, deadlines and pressure to perform','Doubt that your prayers do anything','Gratitude on an ordinary day','Disappointment when plans fall apart','Work that feels meaningless','Rainy-day sadness with no clear reason','Temptation to quit just before a breakthrough','Being misunderstood by people you love','Learning to rest without guilt','Choosing between two good options','Grief that comes back in waves','Patience with a difficult person','Feeling too old, or too young, to matter','Fear of failing in public','A fresh start after a mistake','Generosity when your own hands are tight'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function callGemini(prompt){
+  const key = $('key').value.trim();
+  if (!key) throw new Error('Add your Gemini API key under AI provider.');
+  const model = encodeURIComponent($('gmodel').value.trim());
+  let lastErr;
+  for (let i = 0; i < 4; i++){
+    if (i){ setBusy('Loading… (retry ' + i + '/3)'); await sleep(2500 * i); }
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+      body: JSON.stringify({
+        contents: [{role: 'user', parts: [{text: prompt}]}],
+        generationConfig: {responseMimeType: 'application/json', temperature: 0.9}
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok){
+      const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+      if (!parts) throw new Error('Gemini returned no content.');
+      return parts.map(p => p.text || '').join('');
+    }
+    lastErr = new Error((j.error && j.error.message) || 'Gemini request failed (' + r.status + ').');
+    if (![429, 500, 503].includes(r.status)) throw lastErr;
+  }
+  throw lastErr;
+}
+
+async function ollamaModel(base){
+  const want = $('omodel').value.trim();
+  let names;
+  try {
+    const r = await fetch(base + '/api/tags');
+    names = ((await r.json()).models || []).map(m => m.name);
+  } catch(e){
+    throw new Error('Could not reach Ollama at ' + base + '. Start it with OLLAMA_ORIGINS="*" ollama serve');
+  }
+  if (!names.length) throw new Error('Ollama has no models installed. Run: ollama pull gemma3:1b');
+  if (names.includes(want)) return want;
+  if (names.includes(want + ':latest')) return want + ':latest';
+  const pick = names.find(n => /gemma/i.test(n)) || names[0];
+  $('omodel').value = pick; saveSettings();
+  return pick;
+}
+
+async function callOllama(prompt){
+  const base = $('ourl').value.trim().replace(/\/$/, '');
+  const model = await ollamaModel(base);
+  const r = await fetch(base + '/api/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({model, stream: false, format: 'json', options: {temperature: 0.9, num_predict: 4096},
+      messages: [{role: 'user', content: prompt}]})
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Ollama request failed (' + r.status + ').');
+  return j.message.content;
+}
+
+function cleanRef(ref){
+  return String(ref || '')
+    .replace(/[\u2013\u2014]/g, '-')   // en/em dashes -> ASCII hyphen (models often use these)
+    .replace(/\((?:WEB|NIV|ESV|KJV|NKJV|CSB|NLT|NASB|HCSB|CEV|MSG)\)/gi, '')   // drop translation notes
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function validate(data, start, count, used, allowDup){
+  if (data && data.days && !Array.isArray(data.days) && typeof data.days === 'object')
+    data.days = Object.values(data.days).filter(x => x && typeof x === 'object');
+  if (data && (!Array.isArray(data.days) || !data.days.length) && typeof data.day_title === 'string')
+    data.days = [data];   // small models sometimes return one bare day instead of an array
+  if (data && count > 0 && Array.isArray(data.days) && data.days.length > count) data.days = data.days.slice(0, count);   // honor "exactly N days" even if the model rambles
+  if (!data || !Array.isArray(data.days) || !data.days.length) throw new Error('The model returned no days.');
+  data.days.forEach((d, i) => {
+    ['day_title','relatable_hook','scripture_reference','devotional_reflection','short_prayer'].forEach(k => {
+      if (typeof d[k] === 'string') d[k] = d[k].trim();
+      if (typeof d[k] !== 'string' || d[k].length < 3) throw new Error('The model left out ' + k + '.');
+    });
+    d.scripture_reference = cleanRef(d.scripture_reference);
+    if (!/^[1-3]?\s*[A-Za-z][A-Za-z .'’-]*\s*\d+(?::\d+(?:-\d+)?)?/.test(d.scripture_reference)) throw new Error('The model gave a bad Scripture reference.');
+    const pm = d.scripture_reference.match(/:(\d+)\s*-\s*(\d+)$/);
+    const span = pm ? (+pm[2] - +pm[1] + 1) : 0;
+    if (span < 5 || span > 7) throw new Error('Scripture passage must be 5-7 consecutive verses (e.g., Psalm 34:1-7).');
+    if (!allowDup && used && used.includes(d.scripture_reference)) throw new Error('DUP:' + d.scripture_reference);   // passage already used: force a fresh pick
+    d.day_number = start + i;   // the app owns numbering so history and "next day" math stay exact
+  });
+  data.series_title = data.series_title || 'Steady Ground: Daily Faith for Real Life';
+  data.series_intro = data.series_intro || '';
+  return data;
+}
+
+async function fetchVerse(ref){
+  for (let i = 0; i < 2; i++){
+    try {
+      const r = await fetch('https://bible-api.com/' + encodeURIComponent(String(ref).trim()) + '?translation=web');
+      if (!r.ok) throw 0;
+      const j = await r.json();
+      if (!j.text) throw 0;
+      return {text: j.text.trim().replace(/\s*\n\s*/g, ' '), name: j.translation_name || 'World English Bible'};
+    } catch(e){
+      if (i) return null;
+      await sleep(1200);   // one gentle retry for a rate-limit or network blip
+    }
+  }
+  return null;
+}
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+async function render(data){
+  $('series').replaceChildren(el('h2', null, data.series_title || 'Daily devotional'), el('p', null, data.series_intro || ''));
+  const box = $('days');
+  box.replaceChildren();
+  for (const d of (data.days || [])){
+    const art = el('article', 'day fresh');
+    const side = el('div');
+    side.append(el('div', 'num', String(d.day_number)), el('span', 'numlab', 'Day'));
+    const body = el('div', 'body');
+    body.append(el('h3', null, d.day_title), el('p', 'hook', d.relatable_hook));
+
+    const verse = el('div', 'verse');
+    verse.append(el('b', null, d.scripture_reference));
+    const vt = el('span', null, 'Loading the verse…');
+    verse.append(vt);
+    body.append(verse, el('p', 'reflect', d.devotional_reflection), el('p', 'prayer', d.short_prayer));
+    art.append(side, body);
+    box.append(art);
+
+    fetchVerse(d.scripture_reference).then(v => {
+      if (v){ vt.textContent = v.text; verse.append(el('small', null, v.name)); }
+      else vt.textContent = 'The verse text could not be loaded. Look up ' + d.scripture_reference + ' in your Bible.';
+    });
+  }
+}
+
+let busy = false;
+let correction = '';   // fed back to the model when it repeats a banned passage
+let forcePassage = null;   // last-attempt seed: a fresh passage the model must copy verbatim
+async function generate(){
+  if (busy) return;                 // ignore double-clicks while a request is in flight
+  busy = true;
+  $('regen').disabled = true; $('save').disabled = true;
+  $('regen').textContent = 'Loading…';
+  setStatus('');
+  try { await generateCore(); } finally { setBusy(''); busy = false; $('regen').textContent = 'Regenerate'; $('regen').disabled = false; $('save').disabled = false; }
+}
+async function generateCore(){
+  $('date').value = todayISO();    // a tab left open past midnight still files the entry correctly
+  const start = Math.max(1, parseInt($('start').value, 10) || 1);
+  const count = wantCount();
+  const used = usedRefs();
+  correction = '';
+  forcePassage = null;
+  const order = $('provider').value === 'gemini' ? ['gemini', 'ollama'] : ['ollama', 'gemini'];
+  let data = null; const errs = [];
+  for (const p of order){
+    if (p === 'gemini' && !$('key').value.trim()) continue;   // no key: skip as fallback
+    for (let t = 0; t < 3 && !data; t++){
+      if (t > 0 && count === 1) forcePassage = pickUnusedPassage();   // it kept repeating: hand it a fresh passage to copy verbatim
+      let raw = null;
+      try {
+        setBusy('Loading…' + (t ? ' (try ' + (t + 1) + ')' : ''));
+        raw = await (p === 'gemini' ? callGemini : callOllama)(buildPrompt());
+        data = validate(parseJson(raw), start, count, used, false);
+      } catch(e){
+        const msg = String(e.message || '');
+        if (msg.startsWith('DUP:')){
+          correction = 'Your previous answer used ' + msg.slice(4).trim() + ' which is already used. The scripture_reference MUST be a completely different 5-7 verse passage, not one of: ' + (used.join(', ') || 'none') + '.';
+          if (t === 2 && raw){ try { data = validate(parseJson(raw), start, count, used, true); } catch(_){} }   // last attempt: keep it rather than fail
+          continue;
+        }
+        const m = (p === 'gemini' ? 'Gemini: ' : 'Ollama: ') + (msg || 'failed.');
+        if (!errs.includes(m)) errs.push(m);
+        if (/reach Ollama|no models|API key|not found|unsupported/i.test(msg)) break;   // retrying will not help
+      }
+    }
+    if (data) break;
+  }
+  setBusy('');
+  if (!data){
+    setStatus(errs.join(' ') || 'Generation failed. Check your AI settings and try again.', true);
+    return;
+  }
+  lastData = data;
+  const daily = store.get('sg_daily2', {});
+  daily[$('date').value] = data;
+  const ks = Object.keys(daily).sort();
+  while (ks.length > 30) delete daily[ks.shift()];   // keep localStorage from growing without bound
+  store.set('sg_daily2', daily);
+  data.days.forEach(d => { history = history.filter(h => h.day_number !== d.day_number); history.push({day_number: d.day_number, day_title: d.day_title, scripture_reference: d.scripture_reference}); });
+  store.set('sg_history2', history);
+  const u = usedRefs();
+  data.days.forEach(d => { if (!u.includes(d.scripture_reference)) u.push(d.scripture_reference); });
+  while (u.length > 60) u.shift();   // remember every passage so regenerating always lands on a fresh one
+  store.set('sg_used2', u);
+  setBusy('');
+  setStatus('');
+  await render(data);
+}
+
+function prepNext(){
+  const max = history.length ? Math.max(...history.map(h => h.day_number)) : 0;
+  $('start').value = max + 1;
+  $('target').value = String(max + 1);
+  $('prev').value = history.slice(-20).map(h => `Day ${h.day_number}: ${h.day_title} (${h.scripture_reference})`).join('; ');
+  return max + 1;
+}
+
+function saveSettings(){
+  store.set('sg_settings', {provider: $('provider').value, key: $('key').value, gmodel: $('gmodel').value, ourl: $('ourl').value, omodel: $('omodel').value});
+}
+function showProvider(){
+  const g = $('provider').value === 'gemini';
+  $('gem').hidden = !g; $('oll').hidden = g;
+}
+
+function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+(function init(){
+  const nd = new Date(); $('date').value = todayISO();
+  const s = store.get('sg_settings', null);
+  if (s) for (const k in s) if (k !== 'topic' && $(k) && s[k] != null) $(k).value = s[k];
+  $('topic').value = THEMES[Math.floor(Date.UTC(nd.getFullYear(), nd.getMonth(), nd.getDate()) / 864e5) % THEMES.length];
+  showProvider();
+  ['provider','key','gmodel','ourl','omodel'].forEach(id => $(id).addEventListener('input', () => { saveSettings(); showProvider(); }));
+  $('regen').addEventListener('click', () => { if (busy) return; resetToday(); generate(); });
+  $('save').addEventListener('click', () => {
+    if (busy || !document.querySelector('article.day')) { setStatus('Generate a devotional first.', true); return; }
+    window.print();
+  });
+  $('copy').addEventListener('click', async () => {
+    if (!lastData){ setStatus('Generate a devotional first.', true); return; }
+    try { await navigator.clipboard.writeText(JSON.stringify(lastData, null, 2)); setStatus('JSON copied.'); }
+    catch(e){ setStatus('Copy failed. Your browser blocked clipboard access.', true); }
+  });
+  $('clear').addEventListener('click', () => { history = []; store.set('sg_history2', []); store.set('sg_daily2', {}); store.set('sg_used2', []); lastData = null; $('days').replaceChildren(); $('series').replaceChildren(); $('prev').value = ''; $('start').value = 1; location.reload(); });
+  const daily = store.get('sg_daily2', {});
+  const today = $('date').value;
+  if (daily[today]){ lastData = daily[today]; render(lastData); prepNext(); }
+  else { prepNext(); generate(); }   // new day: write it automatically
+})();
+</script>
+</body>
+</html>
