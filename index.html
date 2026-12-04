@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady Ground: Daily Devotional</title>
+<style>
+  :root { --bg:#EEF3F7; --card:#fff; --text:#16263A; --soft:#4B5D70; --line:#B7C6D3; --amber:#B36A00; --err:#C0392B; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: Georgia, 'Times New Roman', serif; line-height:1.5; }
+  header { background:#16263A; color:#fff; padding:14px 20px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  header h1 { margin:0; font-size:20px; }
+  nav button { background:transparent; color:#fff; border:1px solid #fff5; border-radius:6px; padding:6px 10px; margin-left:4px; cursor:pointer; font:inherit; font-size:14px; }
+  nav button.on { background:#fff; color:#16263A; }
+  main { max-width:760px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border-radius:10px; padding:20px; margin-bottom:18px; box-shadow:0 1px 3px #0001; }
+  .label { color:var(--amber); font:700 13px sans-serif; letter-spacing:.05em; text-transform:uppercase; }
+  h2 { margin:6px 0; font-size:24px; }
+  .hook { color:var(--soft); font-style:italic; }
+  .verse { border-left:4px solid var(--amber); background:#fffaf2; padding:12px 14px; margin:14px 0; }
+  .verse .ref { color:var(--amber); font:700 15px sans-serif; cursor:pointer; text-decoration:underline; }
+  .prayer { border:1px solid var(--line); border-radius:10px; padding:14px; font-style:italic; margin-top:14px; }
+  button.btn { background:var(--text); color:#fff; border:0; border-radius:6px; padding:8px 14px; margin:4px 4px 4px 0; cursor:pointer; font:14px sans-serif; }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  button.ghost { background:#fff; color:var(--text); border:1px solid var(--line); }
+  button.danger { background:var(--err); }
+  input, textarea, select { width:100%; padding:9px; border:1px solid var(--line); border-radius:6px; font:15px sans-serif; margin:4px 0 12px; background:#fff; }
+  .status { font:14px sans-serif; min-height:20px; margin:8px 0; white-space:pre-wrap; }
+  .err { color:var(--err); }
+  .muted { color:var(--soft); font:14px sans-serif; }
+  .bubble { padding:10px 14px; border-radius:12px; margin:8px 0; max-width:88%; white-space:pre-wrap; }
+  .user { background:var(--amber); color:#fff; margin-left:auto; }
+  .model { background:#fff; border:1px solid var(--line); }
+  .chapter p { margin:6px 0; } .chapter .hi { color:var(--amber); font-weight:700; }
+  .row { border-bottom:1px solid var(--line); padding:10px 0; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  .row a { cursor:pointer; color:var(--text); font-weight:700; }
+  .hidden { display:none !important; }
+  .lessons-title { font-weight:700; margin:14px 0 6px; }
+  .lesson { margin:0 0 8px; line-height:1.5; }
+  .hl { background:linear-gradient(transparent 55%, #FFE08A 55%); font-weight:700; padding:0 2px; }
+  @media print { header, nav, .noprint { display:none !important; } body { background:#fff; } .card { box-shadow:none; page-break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Steady Ground</h1>
+  <nav>
+    <button data-tab="today" class="on">Today</button>
+    <button data-tab="past">Past</button>
+    <button data-tab="bible">Bible</button>
+    <button data-tab="chat">AI Chat</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-today">
+    <div class="noprint" style="margin-bottom:12px">
+      <button class="btn" id="regenBtn">Regenerate</button>
+      <button class="btn" id="saveBtn">Save devotional</button>
+      <button class="btn" id="copyBtn">Copy text</button>
+    </div>
+    <div id="status" class="status"></div>
+    <div id="today"></div>
+  </section>
+
+  <section id="tab-past" class="hidden">
+    <h2>Past devotionals</h2>
+    <p class="muted">Devotionals you saved, newest first.</p>
+    <button class="btn noprint" id="pdfBtn">Save all as PDF</button>
+    <div id="pastList"></div>
+  </section>
+
+  <section id="tab-bible" class="hidden">
+    <h2>Bible reader</h2>
+    <div class="row" style="border:0">
+      <input id="bookIn" value="John" placeholder="Book">
+      <input id="chIn" type="number" min="1" value="1" style="width:90px">
+      <select id="trIn" style="width:200px">
+        <option value="web">WEB</option><option value="kjv">KJV</option>
+        <option value="bbe">BBE</option><option value="oeb-us">OEB</option>
+      </select>
+      <button class="btn" id="openBtn">Open</button>
+    </div>
+    <div id="chapter" class="card chapter"></div>
+  </section>
+
+  <section id="tab-chat" class="hidden">
+    <h2>AI Chat</h2>
+    <p class="muted">Ask about Scripture, prayer, or your day.</p>
+    <div id="chatList"></div>
+    <div class="noprint">
+      <textarea id="chatIn" rows="2" placeholder="Type your question..."></textarea>
+      <button class="btn" id="sendBtn">Send</button>
+      <button class="btn ghost" id="clearChatBtn">Clear chat</button>
+    </div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h2>Settings</h2>
+      <label class="label">Gemini model</label>
+      <input id="modelIn" placeholder="gemini-2.5-flash">
+      <label class="label">Your own API key (optional)</label>
+      <input id="keyIn" type="password" placeholder="Only needed if the built-in key runs out">
+      <label class="muted"><input type="checkbox" id="showKey" style="width:auto"> Show key</label>
+      <p class="muted">Leave this empty to use the built-in key. Get a key at aistudio.google.com/apikey.</p>
+      <button class="btn" id="saveSettingsBtn">Save settings</button>
+      <button class="btn ghost" id="testBtn">Test connection</button>
+      <button class="btn danger" id="resetBtn">Start over</button>
+      <div id="settingsMsg" class="status"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+"use strict";
+
+const API = "/api/gemini";
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const PROMPT = `You are a devotional writer for a Bible-believing, evangelical Christian audience. Write a daily devotional in the expository tradition associated with John MacArthur: the Bible is the inspired, inerrant, authoritative Word of God. Explain the passage in its context, apply it faithfully, point to Christ and the gospel, and do not reinterpret Scripture to fit contemporary opinion. Tone: warm, pastoral, clear.
+
+Current Date: {{CURRENT_DATE}}
+Life Event / Theme: {{USER_TOPIC}}
+Starting Day Number: {{START_DAY_NUMBER}}
+Previously Covered (avoid repeating): {{PREVIOUS_ENTRIES_SUMMARY}}
+Passages Already Used (must not be reused): {{USED_REFS}}
+
+Rules:
+- Start from what the passage says; the topic is the doorway, not the source of meaning.
+- Consider context, clarify one or two key terms, connect to the gospel, and apply with clarity.
+- Do NOT write out Bible verse text. Give only the reference of 5 to 7 consecutive verses in scripture_reference.
+- devotional_reflection: 120-180 words.
+- life_lessons: exactly 3 objects, each with a 2-4 word Title Case "title" and 2-3 sentence "text" under 60 words.
+- short_prayer: 2-3 sentences in the first person addressed to God.
+- No works-based salvation, prosperity promises, or unbiblical teaching.
+- Output ONLY raw JSON, no markdown fences.
+
+JSON schema:
+{"generated_for_date":"{{CURRENT_DATE}}","series_title":"String","series_intro":"String (2 sentences)","days":[{"day_number":{{START_DAY_NUMBER}},"day_title":"String","relatable_hook":"String (1-2 sentences)","scripture_reference":"Book Chapter:Start-End","devotional_reflection":"String","life_lessons":[{"title":"String","text":"String"},{"title":"String","text":"String"},{"title":"String","text":"String"}],"short_prayer":"String"}]}`;
+
+const THEMES = [
+  "Starting something new and feeling unprepared", "A long wait that has no end date",
+  "Comparing yourself to everyone online", "Money stress at the end of the month",
+  "A friendship that has grown distant", "Too much bad news in the headlines",
+  "Feeling behind in life", "A hard conversation you keep avoiding",
+  "Burnout and a calendar with no margin", "Loneliness in a crowded place",
+  "Forgiving someone who never apologized", "Anxiety about what tomorrow holds",
+  "A small win nobody noticed", "Caring for a tired parent or a sick relative",
+  "Exams, deadlines and pressure to perform", "Doubt that your prayers do anything",
+  "Gratitude on an ordinary day", "Disappointment when plans fall apart",
+  "Work that feels meaningless", "Rainy-day sadness with no clear reason",
+  "Temptation to quit just before a breakthrough", "Being misunderstood by people you love",
+  "Learning to rest without guilt", "Choosing between two good options",
+  "Grief that comes back in waves", "Patience with a difficult person",
+  "Feeling too old, or too young, to matter", "Fear of failing in public",
+  "A fresh start after a mistake", "Generosity when your own hands are tight"
+];
+
+const CHAT_SYSTEM = "You are a warm, thoughtful Christian devotional companion inside the Steady Ground app. " +
+  "Help the user understand Scripture, apply it, and pray. Keep replies concise (usually under 180 words). " +
+  "Write plain text in short paragraphs with no markdown headings or asterisks. Refer to passages by reference. " +
+  "Where Christians disagree, say so fairly. Be honest when unsure and gentle, never judgmental. " +
+  "If the user seems in crisis or danger, respond with care and urge them to contact a trusted person, a pastor, " +
+  "or local emergency services right away. Reply in the user's language (English, Filipino or Taglish).";
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get data() { return JSON.parse(localStorage.getItem("sg_data") || '{"daily":{},"saved":{},"used":[],"nextDay":1}'); },
+  set data(v) { localStorage.setItem("sg_data", JSON.stringify(v)); },
+  get chat() { return JSON.parse(localStorage.getItem("sg_chat") || "[]"); },
+  set chat(v) { localStorage.setItem("sg_chat", JSON.stringify(v)); }
+};
+const userKey = () => (localStorage.getItem("sg_key") || "").trim();
+let current = null, currentDate = null, busy = false, chatBusy = false;
+
+const today = () => new Date().toISOString().slice(0, 10);
+const setStatus = (msg, err) => { const s = $("status"); s.textContent = msg || ""; s.className = "status" + (err ? " err" : ""); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const days = (d) => (d && d.days) || [];
+const refsOf = (d) => days(d).map(x => x.scripture_reference);
+const keyFor = (date, d) => date + "|" + days(d).map(x => x.day_number + ":" + x.scripture_reference).join("|");
+const fmtDate = (iso) => { try { return new Date(iso + "T12:00:00").toDateString(); } catch { return iso; } };
+
+function cleanRef(r) {
+  return r.replace(/[\u2013\u2014]/g, "-").replace(/\((WEB|NIV|ESV|KJV|NKJV|CSB|NLT|NASB)\)/gi, "").replace(/\s+/g, " ").trim();
+}
+
+function extractJson(raw) {
+  const t = raw.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b < 0) throw new Error("The model did not return JSON.");
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+function validate(parsed, start, used, allowDup) {
+  const day = (parsed.days && parsed.days[0]) || null;
+  if (!day) throw new Error("The model returned no days.");
+  for (const k of ["day_title", "relatable_hook", "scripture_reference", "devotional_reflection", "short_prayer"]) {
+    if (typeof day[k] !== "string" || day[k].trim().length < 3) throw new Error("The model left out " + k + ".");
+    day[k] = day[k].trim();
+  }
+  const ls = day.life_lessons;
+  if (!Array.isArray(ls) || ls.length !== 3) throw new Error("The model did not return 3 life lessons.");
+  day.life_lessons = ls.map(o => ({ title: String(o.title || "").trim(), text: String(o.text || "").trim() }));
+  const ref = cleanRef(day.scripture_reference);
+  const m = ref.match(/:(\d+)\s*-\s*(\d+)$/);
+  const span = m ? (+m[2] - +m[1] + 1) : 0;
+  if (span < 5 || span > 7) throw new Error("Scripture passage must be 5-7 consecutive verses (e.g., Psalm 34:1-7).");
+  if (!allowDup && used.includes(ref)) throw Object.assign(new Error("DUP"), { dup: ref });
+  day.scripture_reference = ref;
+  day.day_number = start;
+  parsed.days = [day];
+  parsed.series_title = parsed.series_title || "Steady Ground: Daily Faith for Real Life";
+  parsed.series_intro = parsed.series_intro || "";
+  return parsed;
+}
+
+// All Gemini calls go through our own /api/gemini proxy. The API key stays on the server.
+async function callGemini(body) {
+  const model = localStorage.getItem("sg_model") || DEFAULT_MODEL;
+  const headers = { "Content-Type": "application/json" };
+  if (userKey()) headers["x-user-key"] = userKey();
+  let lastErr;
+  for (let i = 0; i < 4; i++) {
+    if (i) await new Promise(r => setTimeout(r, 2500 * i));
+    let res, j;
+    try {
+      res = await fetch(API, { method: "POST", headers, body: JSON.stringify({ model, body }) });
+      j = await res.json().catch(() => ({}));
+    } catch { throw new Error("Could not reach the server. Check your internet connection."); }
+    if (res.ok) return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+    if (j.keyProblem) throw Object.assign(new Error("KEY_PROBLEM"), { keyProblem: true });
+    let msg = j.error?.message || ("Gemini request failed (" + res.status + ").");
+    if (res.status === 404) msg += " | That model name was not found. Try gemini-2.5-flash.";
+    lastErr = new Error("Gemini: " + msg);
+    if (![429, 500, 503].includes(res.status)) throw lastErr;
+  }
+  throw lastErr;
+}
+
+async function produce(start, prev, used, topic, date, onProgress) {
+  const banned = used.length ? used.join(", ") : "None yet";
+  let correction = "", raw = null;
+  for (let t = 0; t < 3; t++) {
+    onProgress("Loading" + (t ? " (try " + (t + 1) + ")" : "") + "...");
+    const prompt = PROMPT.replaceAll("{{CURRENT_DATE}}", date).replaceAll("{{USER_TOPIC}}", topic)
+      .replaceAll("{{START_DAY_NUMBER}}", start).replace("{{PREVIOUS_ENTRIES_SUMMARY}}", prev || "None yet")
+      .replace("{{USED_REFS}}", banned) +
+      "\n\nGenerate exactly 1 day, starting at day_number " + start + ". Output only the JSON object." + correction;
+    raw = await callGemini({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.9 }
+    });
+    try { return validate(extractJson(raw), start, used, false); }
+    catch (e) {
+      if (e.message === "DUP") {
+        correction = " Your previous answer reused " + e.dup + ". Pick a completely different 5-7 verse passage not in: " + banned + ".";
+        if (t === 2) { try { return validate(extractJson(raw), start, used, true); } catch {} }
+      } else if (e.keyProblem || e.message.startsWith("Gemini:")) throw e;
+      else if (t === 2) throw new Error(e.message);
+    }
+  }
+  throw new Error("Generation failed. Try again.");
+}
+
+async function fetchVerse(ref, tr = "web") {
+  for (let a = 0; a < 2; a++) {
+    try {
+      const r = await fetch("https://bible-api.com/" + encodeURIComponent(ref) + "?translation=" + tr);
+      if (!r.ok) throw new Error();
+      const j = await r.json();
+      if (!j.text) throw new Error();
+      return { text: j.text.replace(/\s*\n\s*/g, " ").trim(), tr: j.translation_name || "World English Bible" };
+    } catch { if (a === 1) return null; await new Promise(r => setTimeout(r, 1200)); }
+  }
+  return null;
+}
+
+function lessonsText(ref, arr) {
+  if (!arr || !arr.length) return "";
+  return "What can we learn from the " + ref + ":\n" + arr.map((l, i) => "\n" + (i + 1) + ". " + l.title + "\n" + l.text).join("\n");
+}
+
+function renderDevo(d, date, target) {
+  target.innerHTML = "";
+  target.append(el("h2", null, d.series_title || "Daily devotional"), el("p", "muted", d.series_intro || ""));
+  for (const x of days(d)) {
+    const card = el("div", "card");
+    card.append(el("div", "label", "Day " + x.day_number), el("h2", null, x.day_title), el("p", "hook", x.relatable_hook));
+    const v = el("div", "verse");
+    const ref = el("div", "ref", x.scripture_reference);
+    ref.onclick = () => openReader(x.scripture_reference);
+    const vt = el("div", null, "Loading the verse...");
+    const src = el("div", "muted", "");
+    v.append(ref, vt, src);
+    card.append(v, el("p", null, x.devotional_reflection));
+    if (x.life_lessons && x.life_lessons.length) {
+      card.append(el("p", "lessons-title", "What can we learn from the " + x.scripture_reference + "?"));
+      x.life_lessons.forEach((l, i) => {
+        const p = el("div", "lesson");
+        p.append(el("span", "hl", (i + 1) + ". " + l.title), document.createTextNode(" " + l.text));
+        card.append(p);
+      });
+    }
+    card.append(el("div", "prayer", x.short_prayer));
+    const pdfBtn = el("button", "btn noprint", "Download as PDF");
+    pdfBtn.onclick = () => downloadPdf(x, d);
+    card.append(pdfBtn);
+    const chatBtn = el("button", "btn ghost noprint", "Discuss with AI Chat");
+    chatBtn.onclick = () => { showTab("chat"); sendChat("Let's discuss " + x.scripture_reference + " from the devotional \"" + x.day_title + "\"."); };
+    card.append(chatBtn);
+    target.append(card);
+    fetchVerse(x.scripture_reference).then(r => {
+      vt.textContent = r ? r.text : "The verse text could not be loaded. Look up " + x.scripture_reference + " in your Bible.";
+      src.textContent = r ? r.tr : "";
+    });
+  }
+}
+
+function renderToday() {
+  const t = today(), data = store.data, d = data.daily[t];
+  if (d) { current = d; currentDate = t; renderDevo(d, t, $("today")); }
+  else { current = null; currentDate = null; $("today").innerHTML = ""; }
+  syncSave();
+  if (!d) generate(false);
+}
+
+async function generate(regen) {
+  if (busy) return;
+  const data = store.data, t = today();
+  const existing = data.daily[t];
+  const start = regen && existing ? (existing.days[0]?.day_number || 1) : data.nextDay;
+  const prev = Object.entries(data.daily).filter(([k]) => k !== t).reverse().flatMap(([, v]) => days(v))
+    .slice(0, 20).reverse().map(x => "Day " + x.day_number + ": " + x.day_title + " (" + x.scripture_reference + ")").join("; ");
+  const epochDay = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const topic = THEMES[epochDay % THEMES.length];
+  busy = true; setBtns();
+  $("today").innerHTML = ""; $("today").append(el("p", "muted", "Writing today's devotional..."));
+  try {
+    const d = await produce(start, prev, data.used, topic, t, m => setStatus(m, false));
+    const fresh = store.data;
+    fresh.daily[t] = d;
+    for (const k of Object.keys(fresh.daily).sort().slice(0, -30)) delete fresh.daily[k];
+    for (const r of refsOf(d)) if (!fresh.used.includes(r)) fresh.used.push(r);
+    fresh.used = fresh.used.slice(-60);
+    fresh.nextDay = Math.max(fresh.nextDay, ...days(d).map(x => x.day_number + 1));
+    store.data = fresh;
+    setStatus("", false);
+    renderToday();
+  } catch (e) {
+    if (e.keyProblem) showKeyModal(); else setStatus("Generation failed: " + e.message, true);
+    $("today").innerHTML = "";
+    const c = el("div", "card");
+    c.append(el("p", "err", e.keyProblem ? "The API key has run out. Enter a new one to continue." : e.message));
+    const b = el("button", "btn", "Try again"); b.onclick = () => generate(true); c.append(b);
+    $("today").append(c);
+  } finally { busy = false; setBtns(); }
+}
+
+function setBtns() { $("regenBtn").disabled = busy; }
+function syncSave() {
+  const on = current && store.data.saved[keyFor(currentDate, current)];
+  $("saveBtn").textContent = on ? "Saved \u2713" : "Save devotional";
+  $("saveBtn").disabled = !current;
+  $("copyBtn").disabled = !current;
+}
+
+function toggleSave() {
+  if (!current) return;
+  const d = store.data, k = keyFor(currentDate, current);
+  if (d.saved[k]) { delete d.saved[k]; setStatus("Removed from past devotionals.", false); }
+  else { d.saved[k] = { date: currentDate, saved_at: Date.now(), data: current }; setStatus("Saved. Find it under Past.", false); }
+  store.data = d; syncSave();
+}
+
+function renderPast() {
+  const list = $("pastList"); list.innerHTML = "";
+  const entries = Object.values(store.data.saved).sort((a, b) => b.date.localeCompare(a.date) || b.saved_at - a.saved_at);
+  if (!entries.length) list.append(el("p", "muted", "Nothing saved yet. Open a devotional and tap Save devotional."));
+  for (const e of entries) {
+    const ds = days(e.data), f = ds[0] || {};
+    const row = el("div", "row");
+    const txt = el("div");
+    const a = el("a", null, "Day " + f.day_number + ": " + f.day_title);
+    a.onclick = () => { current = e.data; currentDate = e.date; showTab("today"); renderDevo(e.data, e.date, $("today")); syncSave(); };
+    txt.append(a, el("div", "muted", fmtDate(e.date) + " \u00b7 " + refsOf(e.data).join(", ")));
+    const del = el("button", "btn danger", "Remove");
+    del.onclick = () => { if (confirm("Remove this devotional?")) { const d = store.data; delete d.saved[keyFor(e.date, e.data)]; store.data = d; renderPast(); } };
+    row.append(txt, del);
+    list.append(row);
+  }
+}
+
+function printSaved() {
+  const entries = Object.values(store.data.saved).sort((a, b) => a.date.localeCompare(b.date));
+  if (!entries.length) { alert("No saved devotionals yet."); return; }
+  const w = window.open("", "_blank");
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let html = "<html><head><title>Steady Ground Devotionals</title><style>body{font-family:Georgia,serif;max-width:700px;margin:auto;line-height:1.5}h2{page-break-before:always}h3{margin:14px 0 4px}</style></head><body><h1>Steady Ground: Saved Devotionals</h1>";
+  for (const e of entries) {
+    html += "<h2>" + esc(fmtDate(e.date)) + " - " + esc(e.data.series_title) + "</h2>";
+    for (const x of days(e.data)) {
+      html += "<h3>Day " + x.day_number + ": " + esc(x.day_title) + "</h3><p><i>" + esc(x.relatable_hook) + "</i></p>" +
+        "<p><b>Scripture:</b> " + esc(x.scripture_reference) + "</p><p>" + esc(x.devotional_reflection) + "</p>" +
+        x.life_lessons.map((l, i) => "<p><b>" + (i + 1) + ". " + esc(l.title) + "</b><br>" + esc(l.text) + "</p>").join("") +
+        "<p><i>Prayer: " + esc(x.short_prayer) + "</i></p>";
+    }
+  }
+  w.document.write(html + "</body></html>"); w.document.close(); w.focus(); w.print();
+}
+
+async function openReader(ref) {
+  const m = ref.match(/^(.+?)\s+(\d+)(?::(\d+)(?:\s*-\s*(\d+))?)?/);
+  if (!m) return;
+  $("bookIn").value = m[1].trim(); $("chIn").value = m[2];
+  showTab("bible");
+  await loadChapter(m[3] ? +m[3] : 0, m[4] ? +m[4] : (m[3] ? +m[3] : 0));
+}
+
+async function loadChapter(hiStart = 0, hiEnd = 0) {
+  const book = $("bookIn").value.trim(), ch = parseInt($("chIn").value, 10) || 1, tr = $("trIn").value;
+  const box = $("chapter");
+  box.innerHTML = ""; box.append(el("p", "muted", "Loading " + book + " " + ch + "..."));
+  try {
+    const r = await fetch("https://bible-api.com/" + encodeURIComponent(book + " " + ch) + "?translation=" + tr);
+    if (r.status === 404) throw new Error("That chapter wasn't found. Check the book name and chapter number.");
+    if (!r.ok) throw new Error("Could not load the chapter (error " + r.status + ").");
+    const j = await r.json();
+    box.innerHTML = "";
+    box.append(el("h2", null, j.reference || (book + " " + ch)), el("p", "muted", j.translation_name || ""));
+    for (const v of j.verses || []) {
+      box.append(el("p", (hiStart && v.verse >= hiStart && v.verse <= hiEnd) ? "hi" : null, v.verse + ". " + v.text.replace(/\s*\n\s*/g, " ").trim()));
+    }
+    const nav = el("div", "noprint");
+    const prev = el("button", "btn ghost", "\u2190 Previous chapter");
+    prev.onclick = () => { if (ch > 1) { $("chIn").value = ch - 1; loadChapter(); } };
+    const next = el("button", "btn ghost", "Next chapter \u2192");
+    next.onclick = () => { $("chIn").value = ch + 1; loadChapter(); };
+    nav.append(prev, next); box.append(nav);
+  } catch (e) { box.innerHTML = ""; box.append(el("p", "err", e.message || "Could not load chapter.")); }
+}
+
+function renderChat() {
+  const list = $("chatList"); list.innerHTML = "";
+  for (const m of store.chat) list.append(el("div", "bubble " + (m.role === "user" ? "user" : "model"), m.text));
+  list.lastElementChild?.scrollIntoView({ block: "end" });
+}
+
+async function sendChat(text) {
+  const t = (text ?? $("chatIn").value).trim();
+  if (!t || chatBusy) return;
+  $("chatIn").value = "";
+  const hist = store.chat;
+  hist.push({ role: "user", text: t });
+  store.chat = hist; renderChat();
+  chatBusy = true; $("sendBtn").disabled = true; setStatus("AI is thinking...", false);
+  try {
+    const reply = await callGemini({
+      systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
+      contents: hist.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
+      generationConfig: { temperature: 0.7 }
+    });
+    const h2 = store.chat; h2.push({ role: "model", text: reply.trim() }); store.chat = h2;
+    setStatus("", false);
+  } catch (e) {
+    if (e.keyProblem) showKeyModal();
+    const h2 = store.chat; h2.push({ role: "model", text: "Sorry, I couldn't respond right now. (" + (e.keyProblem ? "The API key has run out." : e.message) + ")" }); store.chat = h2;
+    setStatus("Chat error", true);
+  } finally { chatBusy = false; $("sendBtn").disabled = false; renderChat(); }
+}
+
+// One devotional = one A4 page. The browser print dialog saves it as PDF ("Save as PDF").
+async function downloadPdf(x, d) {
+  setStatus("Preparing PDF...", false);
+  const v = await fetchVerse(x.scripture_reference);
+  const h = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const lessons = (x.life_lessons || []).map((l, i) =>
+    '<div class="l"><span class="hl">' + (i + 1) + ". " + h(l.title) + "</span> " + h(l.text) + "</div>").join("");
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + h(x.day_title) + '</title><style>' +
+    '@page{size:A4;margin:12mm}' +
+    'body{font-family:Georgia,serif;color:#16263A;font-size:10pt;line-height:1.38;margin:0}' +
+    '.sub{font:700 8pt sans-serif;color:#B36A00;letter-spacing:.06em;text-transform:uppercase;margin:0}' +
+    'h1{font-size:17pt;margin:2px 0 4px}' +
+    '.hook{font-style:italic;color:#4B5D70;margin:0 0 8px}' +
+    '.verse{border-left:3px solid #B36A00;background:#fffaf2;padding:6px 9px;margin:6px 0 8px;font-size:9.5pt}' +
+    '.ref{font:700 9.5pt sans-serif;color:#B36A00;margin-bottom:2px}' +
+    '.src{font:8pt sans-serif;color:#4B5D70;margin-top:3px}' +
+    'p{margin:0 0 6px}' +
+    '.ql{font-weight:700;margin:8px 0 4px}' +
+    '.hl{background:linear-gradient(transparent 55%,#FFE08A 55%);font-weight:700;padding:0 2px}' +
+    '.l{margin:0 0 5px}' +
+    '.pray{border:1px solid #B7C6D3;border-radius:6px;padding:6px 9px;font-style:italic;margin-top:8px}' +
+    '.foot{font:7.5pt sans-serif;color:#4B5D70;margin-top:10px}' +
+    '</style></head><body>' +
+    '<p class="sub">' + h(d.series_title || "Steady Ground") + '</p>' +
+    '<h1>Day ' + h(x.day_number) + ': ' + h(x.day_title) + '</h1>' +
+    '<p class="hook">' + h(x.relatable_hook) + '</p>' +
+    '<div class="verse"><div class="ref">' + h(x.scripture_reference) + '</div>' +
+    '<div>' + h(v ? v.text : "(Verse text unavailable. Look up " + x.scripture_reference + " in your Bible.)") + '</div>' +
+    (v ? '<div class="src">' + h(v.tr) + '</div>' : '') + '</div>' +
+    '<p>' + h(x.devotional_reflection) + '</p>' +
+    '<p class="ql">What can we learn from the ' + h(x.scripture_reference) + '?</p>' + lessons +
+    '<div class="pray">' + h(x.short_prayer) + '</div>' +
+    '<div class="foot">Steady Ground · ' + h(currentDate || today()) + '</div>' +
+    '</body></html>';
+  const w = window.open("", "_blank");
+  if (!w) { setStatus("Allow pop-ups for this site to download the PDF.", true); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 300);
+  setStatus("", false);
+}
+
+function showKeyModal() {
+  if ($("keyModal")) return;
+  const wrap = el("div");
+  wrap.id = "keyModal";
+  wrap.style.cssText = "position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:9;padding:20px";
+  const box = el("div", "card");
+  box.style.cssText = "max-width:420px;width:100%";
+  const input = el("input");
+  input.placeholder = "Paste a new Gemini API key";
+  const ok = el("button", "btn", "Save key");
+  ok.onclick = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    localStorage.setItem("sg_key", v);
+    wrap.remove();
+    generate(!!store.data.daily[today()]);
+  };
+  box.append(
+    el("h2", null, "INSERT API KEY"),
+    el("p", "muted", "The API key has run out. Paste a new key from aistudio.google.com/apikey to continue."),
+    input, ok
+  );
+  wrap.append(box);
+  document.body.append(wrap);
+}
+
+function showTab(name) {
+  for (const s of ["today", "past", "bible", "chat", "settings"]) $("tab-" + s).classList.toggle("hidden", s !== name);
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  if (name === "past") renderPast();
+  if (name === "chat") renderChat();
+  if (name === "bible" && !$("chapter").innerHTML) loadChapter();
+}
+
+// Wire up
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("regenBtn").onclick = () => generate(true);
+$("saveBtn").onclick = toggleSave;
+$("copyBtn").onclick = () => {
+  if (!current) return;
+  const txt = days(current).map(x => "Day " + x.day_number + ": " + x.day_title + "\n" + x.relatable_hook + "\n\n" + x.scripture_reference +
+    "\n\n" + x.devotional_reflection + "\n\n" + lessonsText(x.scripture_reference, x.life_lessons) + "\n\nPrayer: " + x.short_prayer).join("\n\n");
+  navigator.clipboard.writeText((current.series_title || "") + "\n\n" + txt).then(() => setStatus("Copied to clipboard.", false));
+};
+$("pdfBtn").onclick = printSaved;
+$("openBtn").onclick = () => loadChapter();
+$("sendBtn").onclick = () => sendChat();
+$("chatIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+$("clearChatBtn").onclick = () => { store.chat = []; renderChat(); };
+$("keyIn").value = userKey();
+$("modelIn").value = localStorage.getItem("sg_model") || DEFAULT_MODEL;
+$("showKey").onchange = e => $("keyIn").type = e.target.checked ? "text" : "password";
+$("saveSettingsBtn").onclick = () => {
+  localStorage.setItem("sg_key", $("keyIn").value.trim());
+  localStorage.setItem("sg_model", $("modelIn").value.trim() || DEFAULT_MODEL);
+  $("settingsMsg").textContent = "Settings saved.";
+};
+$("testBtn").onclick = async () => {
+  const msg = $("settingsMsg");
+  msg.textContent = "Testing...";
+  try {
+    const headers = userKey() ? { "x-user-key": userKey() } : {};
+    const r = await fetch(API, { headers });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { msg.textContent = "Gemini said no (" + r.status + "): " + (j.error?.message || ""); return; }
+    const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map(m => m.name.replace("models/", "")).filter(n => n.startsWith("gemini")).sort();
+    msg.textContent = "Connection works. Models you can use:\n" + names.slice(0, 25).join("\n");
+  } catch (e) { msg.textContent = "Could not reach the server: " + e.message; }
+};
+$("resetBtn").onclick = () => {
+  if (!confirm("Clear today's devotional and the day counter? Saved devotionals are kept.")) return;
+  const d = store.data; d.daily = {}; d.used = []; d.nextDay = 1; store.data = d;
+  renderToday(); $("settingsMsg").textContent = "Cleared.";
+};
+
+renderToday();
+renderChat();
+})();
+</script>
+</body>
+</html>
